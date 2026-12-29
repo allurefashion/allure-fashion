@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090909">
+<title>ALLURE FASHION</title>
+<style>
+:root{--bg:#090909;--panel:#151515;--gold:#d6b45b;--line:#393329;--muted:#aaa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font:16px system-ui,-apple-system,sans-serif}
+header{padding:22px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+h1{font-size:23px;letter-spacing:3px;color:var(--gold);margin:0}button{background:var(--gold);color:#111;border:0;border-radius:9px;padding:12px 15px;font-weight:700;font-size:15px}
+button.secondary{background:#292929;color:#fff;border:1px solid #555}button.danger{background:#6d2828;color:white}
+main{max-width:900px;margin:auto;padding:18px}section,.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+h2{font-size:18px;color:var(--gold);margin:0 0 14px}
+input{width:100%;background:#080808;color:white;border:1px solid #514936;border-radius:8px;padding:12px;margin:5px 0 12px;font-size:16px}
+label{font-size:13px;color:#ddd} .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{background:#0d0d0d;padding:13px;border-radius:10px;border:1px solid var(--line)}.stat b{display:block;color:var(--gold);font-size:20px;margin-top:5px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #333;padding:10px 0}.small{font-size:13px;color:var(--muted)}.hidden{display:none!important}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}nav button{flex:1;min-width:100px}
+#notice{padding:10px;color:var(--gold);white-space:pre-wrap}.full{width:100%}
+@media(max-width:520px){.grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}h1{font-size:19px}}
+</style>
+</head>
+<body>
+<header><h1>ALLURE FASHION</h1><button id="logout" class="secondary hidden">Sair</button></header>
+<main>
+<div id="notice">Conectando ao Firebase…</div>
+<section id="auth">
+<h2>Acesso à loja</h2>
+<label>E-mail</label><input id="email" type="email" autocomplete="username" placeholder="seu@email.com">
+<label>Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha">
+<div class="grid"><button id="login">Entrar</button><button id="signup" class="secondary">Criar conta</button></div>
+<p class="small">Use as duas contas já cadastradas no Firebase Authentication.</p>
+</section>
+<div id="app" class="hidden">
+<nav>
+<button data-tab="dashboard">Painel</button><button data-tab="products" class="secondary">Produtos</button><button data-tab="sale" class="secondary">Venda</button><button data-tab="history" class="secondary">Histórico</button>
+</nav>
+<section id="dashboard">
+<h2>Resumo do estoque</h2><div class="stats">
+<div class="stat">Peças em estoque<b id="qty">0</b></div>
+<div class="stat">Custo total<b id="cost">R$ 0,00</b></div>
+<div class="stat">Valor de venda<b id="retail">R$ 0,00</b></div>
+<div class="stat">Lucro potencial<b id="profit">R$ 0,00</b></div>
+</div>
+</section>
+<section id="products" class="hidden">
+<h2>Cadastrar produto</h2>
+<label>Código de barras (ou código próprio)</label><input id="pcode" placeholder="Código do produto">
+<label>Nome</label><input id="pname" placeholder="Ex.: Camiseta básica">
+<div class="grid"><div><label>Tamanho</label><input id="psize" placeholder="P, M, G…"></div><div><label>Cor</label><input id="pcolor" placeholder="Preto"></div></div>
+<div class="grid"><div><label>Preço de custo (R$)</label><input id="pcost" type="number" min="0" step=".01"></div><div><label>Preço de venda (R$)</label><input id="pprice" type="number" min="0" step=".01"></div></div>
+<label>Quantidade</label><input id="pqty" type="number" min="0" step="1" value="1">
+<button id="saveProduct" class="full">Salvar produto</button>
+<h2 style="margin-top:22px">Estoque cadastrado</h2><div id="productList"></div>
+</section>
+<section id="sale" class="hidden">
+<h2>Registrar venda</h2>
+<label>Código de barras do produto</label><input id="scode" placeholder="Digite ou leia o código">
+<label>Quantidade</label><input id="sqty" type="number" min="1" value="1">
+<button id="addCart" class="secondary">Adicionar ao carrinho</button>
+<div id="cart"></div><div class="row"><b>Total</b><b id="cartTotal">R$ 0,00</b></div>
+<button id="finishSale" class="full">Finalizar venda</button>
+<p class="small">A baixa do estoque ocorre ao finalizar a venda.</p>
+</section>
+<section id="history" class="hidden"><h2>Vendas recentes</h2><div id="salesList"></div></section>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const firebaseConfig = {
+ apiKey: "AIzaSyBxp9RA6Q4SdMYdIm3bqP7FzO-loGPUETQ",
+ authDomain: "allure-fashion-1fcaf.firebaseapp.com",
+ projectId: "allure-fashion-1fcaf",
+ storageBucket: "allure-fashion-1fcaf.firebasestorage.app",
+ messagingSenderId: "528398782174",
+ appId: "1:528398782174:web:e09b31f1361a0425343c4f"
+};
+const allowed = ["TlO5qWAWhaWzEKPQb19CEOQwMug1","fONecJCNZfZf16xmMm1Q3Sv5LaA3"];
+const $=id=>document.getElementById(id), money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+let auth,db,user,products=[],cart=[];
+function msg(t){$('notice').textContent=t}
+try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();msg('Firebase conectado. Entre com uma das contas autorizadas.');}
+catch(e){msg('Falha ao iniciar Firebase: '+e.message)}
+$('login').onclick=()=>auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value).catch(e=>msg(e.message));
+$('signup').onclick=()=>auth.createUserWithEmailAndPassword($('email').value.trim(),$('password').value).catch(e=>msg(e.message));
+$('logout').onclick=()=>auth.signOut();
+auth.onAuthStateChanged(async u=>{
+ user=u;
+ if(!u){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('logout').classList.add('hidden');return}
+ if(!allowed.includes(u.uid)){await auth.signOut();msg('Esta conta não está autorizada para esta loja.');return}
+ $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');
+ msg('Acesso autorizado. Estoque compartilhado ativo.');await loadAll();
+});
+async function loadAll(){
+ try{
+ let snap=await db.collection('products').get();products=snap.docs.map(d=>({id:d.id,...d.data()}));
+ renderProducts();renderStats();await loadSales();
+ }catch(e){msg('Erro ao carregar dados. Confira as regras do Firestore: '+e.message)}
+}
+function renderStats(){
+ let q=0,c=0,r=0;products.forEach(p=>{q+=Number(p.quantity||0);c+=Number(p.cost||0)*Number(p.quantity||0);r+=Number(p.price||0)*Number(p.quantity||0)});
+ $('qty').textContent=q;$('cost').textContent=money(c);$('retail').textContent=money(r);$('profit').textContent=money(r-c);
+}
+function renderProducts(){
+ $('productList').innerHTML=products.map(p=>`<div class="row"><div><b>${esc(p.name)}</b><div class="small">${esc(p.code)} · ${esc(p.size||'')} · ${esc(p.color||'')} · Estoque: ${p.quantity}</div><div class="small">${money(p.price)} venda / ${money(p.cost)} custo</div></div></div>`).join('')||'<p class="small">Nenhum produto cadastrado.</p>';
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('saveProduct').onclick=async()=>{
+ let code=$('pcode').value.trim(),name=$('pname').value.trim(),cost=Number($('pcost').value),price=Number($('pprice').value),quantity=Number($('pqty').value);
+ if(!code||code.includes('/')||!name||!Number.isFinite(cost)||!Number.isFinite(price)||quantity<0){msg('Preencha código, nome, preços e quantidade corretamente.');return}
+ try{await db.collection('products').doc(code).set({code,name,size:$('psize').value.trim(),color:$('pcolor').value.trim(),cost,price,quantity,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+ ['pcode','pname','psize','pcolor','pcost','pprice'].forEach(id=>$(id).value='');$('pqty').value=1;await loadAll();msg('Produto salvo.')}
+ catch(e){msg('Não foi possível salvar: '+e.message)}
+};
+$('addCart').onclick=()=>{
+ let code=$('scode').value.trim(),qty=Number($('sqty').value),p=products.find(x=>x.code===code);
+ if(!p||qty<1){msg('Produto não encontrado ou quantidade inválida.');return}
+ let existing=cart.find(x=>x.code===code);if(existing)existing.quantity+=qty;else cart.push({code,name:p.name,price:Number(p.price),quantity:qty});
+ $('scode').value='';$('sqty').value=1;renderCart();
+};
+function renderCart(){$('cart').innerHTML=cart.map(x=>`<div class="row"><span>${esc(x.name)} × ${x.quantity}</span><b>${money(x.price*x.quantity)}</b></div>`).join('');$('cartTotal').textContent=money(cart.reduce((s,x)=>s+x.price*x.quantity,0))}
+$('finishSale').onclick=async()=>{
+ if(!cart.length){msg('Adicione produtos ao carrinho.');return}
+ let items=cart.map(x=>({...x})),total=items.reduce((s,x)=>s+x.price*x.quantity,0),saleRef=db.collection('sales').doc();
+ try{
+ await db.runTransaction(async tx=>{
+  for(const item of items){let ref=db.collection('products').doc(item.code),snap=await tx.get(ref);if(!snap.exists)throw Error('Produto não encontrado: '+item.code);let current=Number(snap.data().quantity||0);if(current<item.quantity)throw Error('Estoque insuficiente para '+item.name);tx.update(ref,{quantity:current-item.quantity,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})}
+  tx.set(saleRef,{items,total,userUid:user.uid,userEmail:user.email||'',createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ });
+ cart=[];renderCart();await loadAll();msg('Venda registrada e estoque atualizado com sucesso.');
+ }catch(e){msg('Venda não concluída: '+e.message)}
+};
+async function loadSales(){
+ try{let snap=await db.collection('sales').orderBy('createdAt','desc').limit(50).get();$('salesList').innerHTML=snap.docs.map(d=>{let s=d.data(),date=s.createdAt?.toDate?.().toLocaleString('pt-BR')||'Data pendente';return `<div class="row"><div><b>${money(s.total)}</b><div class="small">${date} · ${esc(s.userEmail||s.userUid||'')}</div></div></div>`}).join('')||'<p class="small">Nenhuma venda registrada.</p>'}
+ catch(e){$('salesList').textContent='Não foi possível carregar o histórico: '+e.message}
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{['dashboard','products','sale','history'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.tab));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('secondary',x!==b))});
+</script>
+</body></html>
